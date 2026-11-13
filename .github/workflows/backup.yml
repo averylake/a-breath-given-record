@@ -17,7 +17,7 @@ jobs:
     timeout-minutes: 10
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -45,5 +45,15 @@ jobs:
           path: backup
       - name: Publish verified snapshot
         id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      # Artifact discovery can briefly lag a successful upload. Retry the same
+      # verified artifact once; a persistent deployment failure must stay red.
+      - name: Wait before retrying snapshot publication
+        if: ${{ steps.deployment.outcome == 'failure' }}
+        run: sleep 15
+      - name: Retry publishing verified snapshot
+        if: ${{ steps.deployment.outcome == 'failure' }}
+        id: deployment_retry
         uses: actions/deploy-pages@v4
 
